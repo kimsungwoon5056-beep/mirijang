@@ -1,5 +1,5 @@
 // ring.js : 노트북에서 걸면 어르신 휴대폰이 울리게 합니다. call.js 다음에 불러야 합니다.
-// 두 기기가 같은 아티팩트를 열고 db 기능으로 이어집니다. 전화망을 쓰지 않는 앱 통화입니다. 소리는 저장하지 않고, 통화 글은 다음 전화가 오면 덮어씁니다.
+// 두 기기가 같은 화면(아티팩트나 웹)을 열고 db 기능으로 이어집니다. 전화망을 쓰지 않는 앱 통화입니다. 소리는 저장하지 않고, 통화 글은 다음 전화가 오면 덮어씁니다.
 // 저장하는 것: ring/call (노트북이 건 전화), ring/live (휴대폰이 보내는 통화 글과 주문), ring/phone (휴대폰이 켜져 있는지)
 // 통화는 휴대폰에서 call.js가 그대로 합니다. call.js의 draw()가 보내는 "mirijang-call" 소식을 받아 옮기기만 합니다.
 {
@@ -148,7 +148,7 @@
     const s = el("select", { id: "rg-" + key, onchange: () => { to[key] = s.value; } }, ...values.map(v => el("option", { value: v, selected: v === to[key] }, v)));
     return el("label", {}, label, s);
   }
-  function linkText() { const on = linked(); return el("p", { id: "rg-link", className: on ? "rg-on" : "" }, on ? "어르신 휴대폰이 이어졌습니다." : "아직 이어진 휴대폰이 없습니다. 휴대폰 크롬에서 같은 계정으로 이 화면을 열고, 아래 단추를 눌러 주세요."); }
+  function linkText() { const on = linked(); return el("p", { id: "rg-link", className: on ? "rg-on" : "" }, on ? "어르신 휴대폰이 이어졌습니다." : `아직 이어진 휴대폰이 없습니다. 휴대폰 크롬에서 ${window.mirijangWeb ? "" : "같은 계정으로 "}이 화면을 열고, 아래 단추를 눌러 주세요.`); }
 
   function form() {
     return el("div", { className: "rg-box" }, el("h2", {}, "어르신 휴대폰으로 전화 걸기"), linkText(),
@@ -179,10 +179,16 @@
     return box;
   }
 
+  // AI가 자기 목소리에 멈추면 이 단추로 끕니다.
+  function bargeButton() {
+    const b = el("button", { id: "rg-barge", className: "sub", onclick: () => { window.callOptions.barge = !window.callOptions.barge; draw(); } }, `끼어들기 ${window.callOptions.barge ? "켜짐" : "꺼짐"}`);
+    b.setAttribute("aria-pressed", window.callOptions.barge); return b;
+  }
+
   function draw() {
     const focus = box.contains(document.activeElement) ? document.activeElement.id : "";
     document.body.classList.toggle("ringing", !!out && !isPhone);
-    if (isPhone) box.replaceChildren(el("p", {}, problem || "어르신 전화기로 쓰는 중입니다. 화면을 켜 두세요."), el("button", { id: "rg-back", className: "sub", onclick: () => bePhone(false) }, "그만 쓰기"));
+    if (isPhone) box.replaceChildren(el("p", {}, problem || "어르신 전화기로 쓰는 중입니다. 화면을 켜 두세요."), window.callOptions && bargeButton(), el("button", { id: "rg-back", className: "sub", onclick: () => bePhone(false) }, "그만 쓰기"));
     else if (!db) box.replaceChildren();
     else box.replaceChildren(out ? mirror() : form());
     const talk = byId("rg-talk"); if (talk) talk.scrollTop = talk.scrollHeight;

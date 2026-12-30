@@ -14,6 +14,9 @@
   const QUIET = 1500;     // 통화 모드: 이만큼 조용하면 말씀이 끝난 것으로 봅니다.
   const ECHO = 500;       // AI 말이 끝난 뒤 이만큼은 들린 소리를 버립니다.
   const RATE = 0.85, SLOW = 0.7; // 읽는 빠르기
+  const SILENT = 8000;    // AI 말이 끝나고 이만큼 대답이 없으면 "여보세요?" 하고 여쭙니다.
+  const UNSURE = 0.4;     // 브라우저가 알려 준 확신이 이보다 낮으면 AI에게 보내지 않고 다시 여쭙니다.
+  window.callOptions = { barge: true }; // barge: 어르신이 끼어드시면 AI가 말을 멈춥니다. 끄면 AI가 말하는 동안 들린 소리를 모두 버립니다.
 
   const ORDERING = "주문받는 중", CHECKING = "확인하는 중", DONE = "주문 확정";
   const HELLO = "안녕하세요, 어르신. 내일 장터 차가 가요. 저는 주문을 받는 에이아이, 미리장이에요. 필요한 물건을 말씀해 주세요.";
@@ -139,7 +142,10 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
   async function speak(text, rate = slow ? SLOW : RATE) {
     if (way === "text" || ttsOff) return;
     const mine = ++speakNo;
-    speaking = mine; drawVoice();
+    speaking = mine; clearTimeout(idle);
+    ear?.skip?.();
+    spoken = `${plain(text)}|${plain(forEar(text))}`;
+    drawVoice();
     try {
       if (tts === undefined) await Promise.race([ttsReady, new Promise(r => setTimeout(r, 3000))]);
       if (mine !== speakNo) return;
@@ -151,6 +157,7 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
     }
     if (mine !== speakNo) return;
     speaking = 0; muteUntil = Date.now() + ECHO;
+    waitAnswer();
     drawVoice();
   }
   function hush() {
@@ -183,9 +190,62 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
   let muted = false;    // 전화 화면의 "소리 끔"
   const deaf = () => !call || call.ended || call.busy || muted || speaking || Date.now() < muteUntil;
 
+  // ── 끼어들기: AI가 말하는 동안에도 듣되, AI 자기 목소리는 거릅니다 ─────────────
+  let spoken = "";        // AI가 방금 읽은 말 (화면 글자|읽는 글자)
+  let carry = "";         // AI가 생각하는 동안 말씀을 이으시면 앞말을 여기에 둡니다.
+  let sure = 0;           // 지금 말의 확신. 0이면 모름
+  const plain = t => t.replace(/[^가-힣a-z0-9]/gi, "");
+  const NOD = /^(네|예|응|어|음|아|그래|그려)+$/;   // 맞장구. AI 말을 끊지 않습니다.
+  const HUM = /^(아|음|흠|에|허|저기|그)+$/;        // 뜻 없는 소리. AI에게 보내지 않고 더 기다립니다.
+  function isEcho(word) {
+    const w = plain(word);
+    if (!w || spoken.includes(w)) return true;
+    if (w.length < 3) return false;
+    let same = 0;
+    for (let i = 0; i < w.length - 1; i++) if (spoken.includes(w.slice(i, i + 2))) same++;
+    return same / (w.length - 1) >= 0.5;
+  }
+  // 앞에 붙은 AI 말을 떼어 냅니다. 남은 말도 거의 AI 말이면 모두 버립니다.
+  function stripEcho(text) {
+    const words = text.split(/\s+/).filter(Boolean), at = words.findIndex(w => !isEcho(w));
+    if (at < 0) return "";
+    const rest = words.slice(at), all = plain(rest.join("")).length, echo = plain(rest.filter(isEcho).join("")).length;
+    if (all && echo / all > 0.6) return "";
+    // "맞으세요?"가 되돌아와 "맞아요"로 들리면 주문이 잘못 확정됩니다. AI 말에 붙어 들린 "맞…" 한마디는 받지 않습니다.
+    return call?.state === CHECKING && /^맞[가-힣]{0,4}$/.test(plain(rest.join(""))) ? "" : rest.join(" ");
+  }
+  // AI 말을 멈출 만한 말씀인지
+  function cutsIn(text, settled) {
+    const t = plain(text);
+    if (t.length < 2 || NOD.test(t) || HUM.test(t)) return false;
+    if (call.state === CHECKING && t.length <= 6 && /^(네|예|응|어|맞|그래|그려|좋)/.test(t)) return false; // 끝까지 읽어 드린 뒤에만 확정합니다.
+    return t.length >= 4 || settled;
+  }
+
+  // 대답이 없으면 여쭙니다. 두 번까지만 묻고, 그 뒤에는 끊지 않고 기다립니다.
+  let idle = 0;
+  function waitAnswer() {
+    clearTimeout(idle);
+    if (call && !call.ended && way === "live") idle = setTimeout(nudge, SILENT);
+  }
+  function nudge() {
+    if (!call || call.ended || call.busy || speaking || guess || way !== "live") return;
+    if (muted || !ear) { waitAnswer(); return; }
+    if (call.nudges >= 2) return;
+    const second = call.nudges++ > 0, ask = lastAsk();
+    const text = call.state === CHECKING
+      ? (second ? `여보세요, 어르신? ${readBack()}` : call.order.items.length ? "여보세요? 읽어 드린 주문이 맞으세요?" : "여보세요? 오늘은 주문 없이 마칠까요?")
+      : second ? `여보세요, 어르신? ${ask === HELLO ? "필요한 물건을 말씀해 주세요." : ask}` : "여보세요? 듣고 계세요?";
+    call.talk.push({ role: "assistant", content: text, nudge: true });
+    draw();
+    speak(text);
+  }
+  const lastAsk = () => call.talk.findLast(m => m.role === "assistant" && !m.nudge).content;
+
   // 말씀이 들릴 때마다 부릅니다. 조용해지면 AI에게 보냅니다.
   function heardSome(text) {
-    guess = text.trim();
+    guess = `${carry} ${text}`.trim();
+    clearTimeout(idle);
     drawVoice();
     clearTimeout(quiet);
     if (guess) quiet = setTimeout(flush, QUIET);
@@ -200,24 +260,67 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
       guess = (e.done + e.part).trim(); ear = null;
     } else if (ear?.once) ear.stop();
     ear?.skip?.();
-    const text = guess; guess = "";
+    const text = guess, low = sure > 0 && sure < UNSURE; guess = carry = ""; sure = 0;
     drawVoice();
-    if (text && call && !call.ended && !call.busy) hear(text);
+    if (HUM.test(plain(text))) { waitAnswer(); return; }
+    if (text && call && !call.ended && !call.busy) hear(text, low);
   }
 
   // 브라우저 음성 인식. once면 한 마디만 듣고, 아니면 전화를 끊을 때까지 듣습니다.
   function listen(once) {
     const rec = new SR(), me = { kind: "speech", once, from: 0, total: 0, at: Date.now() };
     rec.lang = "ko-KR"; rec.continuous = true; rec.interimResults = true;
-    me.skip = () => { me.from = me.total; };
+    me.dirty = 0;  // 이 앞의 것은 AI가 말하는 동안 들리기 시작했습니다.
+    me.tail = "";  // 이미 보낸 마지막 말. 말씀이 이어지면 뒷부분만 더 받습니다.
+    me.skip = () => { me.from = me.total; me.tail = me.all?.[me.total - 1]?.[0].transcript.trim() ?? ""; };
     me.stop = () => { me.over = true; if (ear === me) ear = null; try { rec.abort(); } catch {} };
     let err = "";
     rec.onresult = e => {
       if (me.over) return;
-      me.total = e.results.length;
-      if (deaf()) { me.from = me.total; return; } // AI 목소리가 주문으로 들어가지 않게 버립니다.
-      if (me.from < me.total) heardSome([...e.results].slice(me.from).map(r => r[0].transcript.trim()).join(" "));
+      me.all = e.results; me.total = e.results.length;
+      take();
     };
+    // 새로 들린 말만 모읍니다.
+    function gather() {
+      const parts = [], more = me.from > 0 && me.tail ? me.all[me.from - 1][0].transcript.trim() : "";
+      if (more.length > me.tail.length + 1 && more.startsWith(me.tail)) parts.push({ i: me.from - 1, t: more.slice(me.tail.length).trim() });
+      for (let i = me.from; i < me.total; i++) {
+        const t = me.all[i][0].transcript.trim(), last = parts.at(-1);
+        if (!t) continue;
+        // 안드로이드 크롬은 "두부", "두부 두", "두부 두 모"를 따로따로 보내기도 합니다. 겹치면 긴 것만 남깁니다.
+        if (last && plain(t).startsWith(plain(last.t))) parts.pop();
+        parts.push({ i, t });
+      }
+      return parts;
+    }
+    function take(settled) {
+      clearTimeout(me.look);
+      if (me.over || ear !== me) return;
+      if (!call || call.ended || muted) { me.skip(); return; }
+      const parts = gather(), talking = speaking || Date.now() < muteUntil;
+      if (talking) {
+        me.dirty = me.total;
+        if (!window.callOptions.barge) { me.skip(); return; } // AI 목소리가 주문으로 들어가지 않게 버립니다.
+        const t = stripEcho(parts.map(p => p.t).join(" "));
+        if (!cutsIn(t, settled || me.all[me.total - 1].isFinal)) {
+          if (speaking && me.all[me.total - 1].isFinal && (NOD.test(plain(t)) || HUM.test(plain(t)))) { me.skip(); return; } // 듣는 중의 맞장구는 답이 아닙니다.
+          if (plain(t).length >= 2) me.look = setTimeout(() => take(true), speaking ? 500 : Math.max(500, muteUntil - Date.now() + 20)); // 짧은 말은 잠깐 뒤에도 그대로면 받습니다.
+          return;
+        }
+        hush(); muteUntil = 0;
+        heardSome(t);
+        return;
+      }
+      const t = [stripEcho(parts.filter(p => p.i < me.dirty).map(p => p.t).join(" ")), ...parts.filter(p => p.i >= me.dirty).map(p => p.t)].filter(Boolean).join(" ");
+      if (!t) return;
+      if (call.busy) { // 생각하는 동안 말씀을 이으시면 앞말과 합쳐 다시 묻습니다.
+        if (!answered || !call.turn || plain(t).length < 2 || NOD.test(plain(t))) return;
+        dropTurn();
+      }
+      const level = parts.map(p => me.all[p.i]).filter(r => r.isFinal && r[0].confidence > 0).map(r => r[0].confidence);
+      sure = level.length ? Math.min(...level) : 0;
+      heardSome(t);
+    }
     rec.onerror = e => { err = e.error; };
     rec.onend = () => {
       if (me.over) return;
@@ -256,8 +359,8 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
     drawVoice();
   }
   function closeEar() {
-    clearTimeout(quiet); guess = "";
-    const e = ear; ear = null;
+    clearTimeout(quiet); clearTimeout(idle); guess = carry = "";
+    const e = ear; ear = null; clearTimeout(e?.look);
     if (e?.kind === "dictation") dictation.stop().catch(() => {}); else e?.stop();
   }
 
@@ -291,7 +394,7 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
 
   function start() {
     if (call && !call.ended) return;
-    call = { order: newOrder("no_order"), state: ORDERING, talk: [], many: new Map(), busy: false, ended: false, fresh: new Set(), stop: new AbortController(), error: "", at: Date.now(), took: "" };
+    call = { order: newOrder("no_order"), state: ORDERING, talk: [], many: new Map(), busy: false, ended: false, nudges: 0, turn: null, fresh: new Set(), stop: new AbortController(), error: "", at: Date.now(), took: "" };
     notice = ""; voiceNote = ""; muted = unheard = false;
     if (retry) { retry = false; way = "live"; } // 첫 거절은 허용 직후일 수 있어 한 번만 다시 해 봅니다.
     say(HELLO);
@@ -329,7 +432,7 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
       draw();
       return;
     }
-    call.stop.abort();
+    call.stop.abort(); call.turn?.ctl.abort();
     hush();
     call.busy = false;
     finish("no_order", "");
@@ -377,14 +480,25 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
       : "오늘은 주문 없이 마칠까요?";
   }
 
-  async function hear(text) {
+  // 묻고 있던 것을 거두고, 하신 말씀은 뒷말과 합치려고 남겨 둡니다.
+  function dropTurn() {
+    const { turn } = call;
+    turn.dropped = true; turn.ctl.abort();
+    call.talk.splice(call.talk.indexOf(turn.mine), 1);
+    call.turn = null; call.busy = false;
+    carry = turn.mine.content;
+    draw();
+  }
+
+  async function hear(text, low) {
     const now = call;
     if (!now || now.ended || now.busy || !text) return;
     hush();
-    clearTimeout(quiet); guess = "";
+    clearTimeout(quiet); clearTimeout(idle); guess = carry = "";
     if (ear?.kind === "dictation" || ear?.once) closeEar(); else ear?.skip?.();
+    now.nudges = 0;
     if (wantsAgain(text)) {
-      const last = now.talk.findLast(m => m.role === "assistant").content;
+      const last = lastAsk();
       now.talk.push({ role: "user", content: text, lost: true }, { role: "assistant", content: last, lost: true });
       draw();
       speak(last, SLOW);
@@ -392,14 +506,22 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
     }
     const mine = { role: "user", content: text };
     now.talk.push(mine);
+    if (low && !now.unsure) { // 잘 못 들었으면 짐작하지 않고 앱이 바로 다시 여쭙니다. 확정은 다시 읽어 드린 뒤에만 합니다.
+      now.unsure = true; now.state = ORDERING; now.warned = false;
+      say(`제가 잘 못 들었어요. “${text}” 이렇게 말씀하셨어요?`);
+      draw(); speak(now.talk.at(-1).content);
+      return;
+    }
+    now.unsure = false;
+    const turn = now.turn = { mine, ctl: new AbortController(), dropped: false };
     now.busy = true; now.warned = false; now.error = ""; now.fresh.clear();
     draw();
     let a;
     try {
       const messages = now.talk.filter(m => !m.lost).map(({ role, content }) => ({ role, content }));
-      a = await ask({ messages, order: structuredClone(now.order), state: now.state }, now.stop.signal);
+      a = await ask({ messages, order: structuredClone(now.order), state: now.state }, turn.ctl.signal);
     } catch (e) {
-      if (now.ended) return;
+      if (now.ended || turn.dropped) return;
       mine.lost = true; // 알아듣지 못한 말은 다음 질문에 넣지 않습니다.
       now.busy = false;
       now.error = `${e?.message || e} (${e?.code || "오류"})`;
@@ -408,8 +530,8 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
       if (e?.code !== "no_ai") speak(SORRY);
       return;
     }
-    if (now.ended) return;
-    now.busy = false;
+    if (now.ended || turn.dropped) return;
+    now.busy = false; now.turn = null;
 
     const was = now.state, changed = apply(a.changes), { order } = now;
     const gone = a.missing.filter(t => !findItem(t) && !order.missing.includes(t));
@@ -624,7 +746,7 @@ ${messages.map(m => JSON.stringify({ [m.role === "user" ? "어르신" : "상담�
           }),
           round("call-again", "again", "다시 듣기", () => {
             if (call.busy) return;
-            hush(); speak(call.talk.findLast(m => m.role === "assistant").content, SLOW);
+            hush(); speak(lastAsk(), SLOW);
           }),
           round("call-slow", "slow", "천천히", () => { slow = !slow; drawVoice(); }),
           round("call-end", "call", "끊기", hangUp, "end")));

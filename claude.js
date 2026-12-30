@@ -1,9 +1,9 @@
 // claude.js : 로그인 없는 웹에서만 씁니다. 아티팩트의 window.claude 자리를 채워 앱 파일을 고치지 않고 돌립니다.
-// AI는 ai.json에 적힌 곳에 묻고, 목소리와 듣기는 브라우저 것을 씁니다. 기기 잇기(db)는 없습니다.
+// AI는 ai.json에 적힌 곳에 묻고, 목소리와 듣기는 브라우저 것을 씁니다. 기기 잇기(db)는 ai.json의 db 주소를 씁니다. 없으면 그 기기에서만 돕니다.
 {
   // 화면은 고정 주소에 있고, AI 주소는 ai.json에 적습니다. 없으면 이 화면을 내보낸 노트북에 묻습니다.
   const where = fetch("ai.json?" + Date.now(), { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null)
-    .then(a => (a?.ask ? a : { ask: "ask", health: "health", name: "노트북에서 도는 Gemma 4" }));
+    .then(a => (a?.ask ? a : { ask: "ask", db: "db", health: "health", name: "노트북에서 도는 Gemma 4" }));
 
   // 확정은 AI에게 맡기지 않습니다. 분명한 대답은 여기서 정하고, 분명하지 않으면 확정하지 않고 다시 읽어 드립니다.
   const YES = /^(?:응|엉|잉|이잉|네|예|그려|그려요|그래|그래요|그라제|그러제|그렇지|그럼|맞아|맞어|맞네|맞소|맞지|맞아요|맞어요|맞네요|맞습니다|좋아|좋아요|좋소|그렇게|그대로|이대로|해|해요|해줘|해줘요|해주쇼|해주소|해주세요|갖다줘|갖다주쇼|갖다주소|갖다주세요)+$/;
@@ -49,7 +49,63 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     },
   };
-  window.claude = { use: async name => ({ sample, downloads })[name] ?? null };
+
+  // 기기 잇기: 휴대폰 울리기(ring.js)와 주문 함께 보기(share.js)가 씁니다. 노트북 서버는 새 소식이 있을 때까지 기다렸다 답하고,
+  // Apps Script는 바로 답하므로 쉬었다가 다시 묻습니다. 전화할 때는 1초, 보기만 할 때는 4초입니다. 여럿이 열어도 AI 답이 막히지 않게 합니다. 화면이 가려져 있으면 쉽니다.
+  let have = -1, all = {}, going = false;
+  const subs = new Set();
+  const tell = s => {
+    const now = JSON.stringify(s.pick());
+    if (now === s.last) return;
+    s.last = now;
+    try { s.take(s.make()); } catch (e) { console.warn("기기 잇기:", e); }
+  };
+  const news = n => { if (n.v > have) { have = n.v; all = n.docs; subs.forEach(tell); } };
+  const rest = ms => new Promise(r => setTimeout(r, ms));
+  async function follow() {
+    going = true;
+    for (;;) {
+      try {
+        const { db: place } = await where;
+        if (place !== "db" && have >= 0) { await rest(document.body.matches(".as-phone,.ringing") ? 1000 : 4000); while (document.hidden) await rest(500); }
+        const r = await fetch(`${place}?v=${have}`, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+        if (!r.ok) throw r.status;
+        const n = await r.json();
+        if (!n.docs) throw n;
+        news(n);
+      } catch { await rest(4000); }
+    }
+  }
+  async function put(path, value) {
+    let r, a;
+    try {
+      const { db: place } = await where; // Apps Script는 text/plain만 받을 수 있습니다.
+      r = await fetch(place, { method: "POST", headers: { "Content-Type": place === "db" ? "application/json" : "text/plain" }, body: JSON.stringify({ path, value }) });
+      a = await r.json();
+    } catch { throw { code: "unavailable", message: "노트북과 연결이 끊겼습니다." }; }
+    if (a.error) throw a.error;
+    news(a);
+  }
+  const metadata = { fromCache: false };
+  const one = path => ({ id: path.split("/").pop(), exists: path in all, data: () => structuredClone(all[path]), metadata });
+  const under = name => Object.keys(all).filter(k => k.startsWith(name + "/")).sort();
+  const listen = (take, pick, make) => {
+    const s = { take, pick, make };
+    subs.add(s);
+    if (have >= 0) setTimeout(() => subs.has(s) && tell(s));
+    if (!going) follow();
+    return () => subs.delete(s);
+  };
+  const db = {
+    doc: path => ({
+      set: value => put(path, value),
+      delete: () => put(path, null),
+      onSnapshot: take => listen(take, () => all[path] ?? null, () => one(path)),
+    }),
+    collection: name => ({ onSnapshot: take => listen(take, () => under(name).map(k => [k, all[k]]), () => ({ docs: under(name).map(one), metadata })) }),
+  };
+  window.mirijangWeb = true; // ring.js가 "같은 계정으로"라는 안내를 뺍니다.
+  window.claude = { use: async name => (name === "db" ? ((await where).db ? db : null) : ({ sample, downloads })[name] ?? null) };
 
   // call.js는 첫 번째 한국어 목소리로 읽습니다. 자연스러운 목소리가 앞에 오게 합니다.
   if (window.speechSynthesis) {
@@ -62,7 +118,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("panel-call").append(Object.assign(document.createElement("p"), {
       className: "dim",
-      textContent: "실제 이름, 주소, 전화번호는 말하지 마세요. 말로 통화하면 브라우저가 목소리를 글로 바꾸려고 외부 서버로 보낼 수 있습니다. 글자로만 통화할 수도 있습니다. 주문하는 말은 답을 받으려고 Google Gemini로 보내며, Google이 서비스 개선에 쓸 수 있습니다.",
+      textContent: "실제 이름, 주소, 전화번호는 말하지 마세요. 말로 통화하면 브라우저가 목소리를 글로 바꾸려고 외부 서버로 보낼 수 있습니다. 글자로만 통화할 수도 있습니다. 주문하는 말은 답을 받으려고 Google Gemini로 보내며, Google이 서비스 개선에 쓸 수 있습니다. 이 주소를 연 사람은 모두 같은 주문을 봅니다.",
     }));
     const now = Object.assign(document.createElement("p"), { id: "ai-now", className: "dim", textContent: "AI 연결을 확인하는 중입니다." });
     document.getElementById("panel-call").append(now);
