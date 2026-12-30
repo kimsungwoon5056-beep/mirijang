@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 미리장</title>
+<meta name="claude:search" content="이동장터가 오기 전날 AI가 어르신께 먼저 전화해 주문을 받고, 장터 담당자가 차에 실을 물건 목록으로 합쳐 주는 시연용 페이지. 기사님이 보는 마을 지도와 싣기 목록, 그리고 어르신이 되어 AI와 통화해 보는 전화 체험으로 되어 있다. 맨 위에는 마이산과 옥정호, 붕어섬 앞 기와집을 지나는 파란 장터 트럭 그림이 있다.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;700&display=swap">
+<style>
+/* 화면 전체의 색과 글씨는 여기에만 둡니다 (통화 담당) */
+/* 색: 한지 바탕(--paper), 먹 글씨(--ink), 쪽물 들인 남색(--truck), 단청 다홍(--red), 치자 노랑(--yellow), 장판 빛(--mist), 기와(--tile). 탭과 트럭 글씨는 가게 시트지 글씨에서 온 도현체 */
+/* 제목과 마을 이름(--wood): 전주에서 목판으로 찍던 책 글씨를 살린 전주완판본 각체. 전주시, 공공누리 제4유형(출처표시, 상업적 이용금지, 변경금지) */
+@font-face{font-family:"Jeonju Wanpanbon";src:url("https://cdn.jsdelivr.net/npm/@noonnu/jeonju-gak-r@0.1.0/fonts/jeonjugakr-normal.woff") format("woff");font-display:swap}
+:root{color-scheme:light;--paper:#fbf5e7;--truck:#1f4470;--red:#b5341f;--yellow:#f4b93a;--mist:#f0e3c6;--ink:#2a211b;--dim:#655545;--line:#dccfb4;--tile:#3b3431;--sign:"Do Hyeon","Apple SD Gothic Neo","Malgun Gothic",sans-serif;--wood:"Jeonju Wanpanbon","Nanum Myeongjo","AppleMyungjo",Batang,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.6 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.notice{margin:0;background:var(--ink);color:#fff;font-size:16px}
+.notice .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px}
+#share-new{position:fixed;z-index:9;left:50%;bottom:20px;width:min(92vw,560px);margin:0;padding:16px 20px;transform:translateX(-50%);border-radius:8px;background:var(--yellow);color:var(--ink);font-size:20px;font-weight:700;line-height:1.4;word-break:keep-all}#share-new[hidden]{display:none}
+.top{position:relative;overflow:hidden}
+.scene{display:block;width:100%;height:clamp(180px,15.5vw,240px);font-family:var(--sign)}
+.top .wrap{position:absolute;inset:0;pointer-events:none}
+h1{margin:0;padding-top:14px;font:400 clamp(50px,5.6vw,76px)/1 var(--wood);color:var(--ink)}
+.road .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px}.road p{margin:0;color:#fff}
+.truck{animation:arrive 2.2s cubic-bezier(.2,.7,.25,1) both}
+@keyframes arrive{from{transform:translateX(-900px)}}
+.road{margin-bottom:24px;background:var(--tile)}
+.tabs{display:flex;gap:4px}
+.tabs button{min-height:60px;padding:0 28px;border:0;background:none;color:#fff;font:400 24px/1 var(--sign);white-space:nowrap;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--paper);color:var(--ink);border-radius:8px 8px 0 0}
+/* 어르신 전화 체험: 기사님이 쓰는 화면이 아니어서 탭과 떨어뜨립니다 */
+.road p{margin-left:auto!important}
+.try{display:flex;align-items:center;min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--yellow);color:var(--ink);font:400 21px/1 var(--sign);white-space:pre;cursor:pointer}.try svg{width:20px;height:20px;margin-right:8px;fill:currentColor}
+.try[aria-pressed=true]{background:#fff}.try:focus-visible{outline-color:#fff}
+.as-elder{margin:0 0 20px;padding:12px 18px;border-radius:6px;background:var(--mist);word-break:keep-all}
+@media(max-width:860px){.road p{display:none}.road .wrap{gap:0 8px}}
+@media(max-width:600px){.try{min-height:44px;padding:0 12px;font-size:19px}.try span{display:none}.try svg{width:18px;height:18px}}
+.tabs button:focus-visible{outline-color:var(--yellow);outline-offset:-5px}
+/* 휴대폰: 그림은 낮게, 내려도 탭은 위에 남습니다 */
+@media(max-width:600px){header{position:sticky;top:-76px;z-index:5}.scene{height:76px}h1{padding-top:8px;font-size:34px}.mp-views,.sl-villages section{scroll-margin-top:72px}.road p{display:none}.tabs{flex:1}.road{margin-bottom:16px}.road .wrap{padding:0 8px}.tabs button{flex:1;padding:0 4px;font-size:21px}}
+.mp h2,.mp h3,.ca h2,.ca h3,.sl h3{font-family:var(--wood);font-weight:400!important}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.empty{padding:48px 0;color:var(--dim)}
+/* 모의 통화 */
+.ca-look{grid-column:1/-1;justify-self:start;display:flex;padding:4px;border-radius:30px;background:var(--mist)}
+.ca .ca-look button{min-height:48px;padding:0 22px;border:0;border-radius:24px;background:none;color:var(--ink)}.ca .ca-look button[aria-pressed=true]{background:var(--ink);color:#fff}
+/* 전화 화면 */
+.ca.look-phone{grid-template-columns:372px minmax(0,1fr)}
+.ca-pick.bar{grid-column:1/-1;grid-template-columns:1fr 1fr 1fr;align-items:end;max-width:720px}
+.ip{position:relative;display:flex;flex-direction:column;align-items:center;height:min(720px,92vh);min-height:560px;padding:74px 26px 40px;border:10px solid #0b1113;border-radius:56px;color:#fff;text-align:center;word-break:keep-all;
+background:linear-gradient(#5f7898,#2b4263 45%,#161f2e);font-family:-apple-system,"Apple SD Gothic Neo","IBM Plex Sans KR",sans-serif}
+.ip::before{content:"";position:absolute;top:12px;width:104px;height:30px;border-radius:16px;background:#0b1113}
+.ip-sub{font-size:20px;opacity:.85;font-variant-numeric:tabular-nums}.ip-name{font-size:40px;font-weight:600;line-height:1.3}.ip-clock{font-size:88px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.ip-say{margin-top:22px!important;font-size:20px;line-height:1.45}.ip-note{padding:10px 14px;border-radius:14px;background:rgba(0,0,0,.38);font-size:17px;line-height:1.45}
+#call-line{display:grid;gap:10px;justify-items:center;margin-top:20px;font-size:19px}#call-line .ip-say{margin-top:0!important}
+.ip-bars{display:flex;align-items:center;gap:6px;height:44px}.ip-bars i{width:6px;height:8px;border-radius:3px;background:#fff;opacity:.45}
+.ip-bars.ai i,.ip-bars.me i{opacity:1;animation:ipbar .9s ease-in-out infinite alternate}.ip-bars.ai i{background:var(--yellow)}.ip-bars i:nth-child(2n){animation-duration:.6s}.ip-bars i:nth-child(3){animation-duration:.75s}.ip-bars.me i{animation-duration:1.6s}
+@keyframes ipbar{to{height:38px}}
+.ip-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 14px;width:100%;margin-top:auto}.ip-keys.two{grid-template-columns:1fr 1fr}.ip-keys:not(.two) .end{grid-column:2}
+.ca .ip button,.ca .ip #call-end{display:grid;justify-items:center;align-content:start;gap:8px;min-height:0;padding:0;border:0;background:none;color:#fff;font-size:16px;font-weight:500;white-space:nowrap}
+.ip button i{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.2)}.ip button svg{width:32px;height:32px;fill:currentColor}
+.ca .ip button[aria-pressed=true] i{background:#fff;color:#161f2e}.ca .ip button.end i{background:#e5382e}.ip .end svg{transform:rotate(135deg)}.ca .ip button.go i{background:#2fb457}
+.ip.ring .go i{animation:ipring 1.3s ease-out infinite}@keyframes ipring{from{box-shadow:0 0 0 0 rgba(47,180,87,.6)}to{box-shadow:0 0 0 26px rgba(47,180,87,0)}}
+.ca .ip :focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:12px}
+@media(max-width:900px){.ca.look-phone{grid-template-columns:minmax(0,1fr)}.ip{width:min(100%,392px);justify-self:center}}
+@media(max-width:600px){.ca-pick.bar{grid-template-columns:1fr 1fr}.ca-pick.bar button{grid-column:1/-1}.ip{width:100%;height:min(660px,86vh);min-height:520px;padding:44px 18px 30px;border:0;border-radius:26px}.ip::before{display:none}}
+@media(prefers-reduced-motion:reduce){.ip *{animation:none!important}}
+.ca{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start;font-size:20px}
+.ca button{min-height:56px;padding:0 24px;border:2px solid var(--truck);border-radius:6px;background:var(--truck);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.ca button.sub{background:#fff;color:var(--truck)}
+.ca button:disabled{opacity:.45;cursor:default}
+.ca p{margin:0}
+.ca-phone{position:relative;border:10px solid var(--ink);border-radius:38px;padding:34px 20px 22px;display:grid;gap:16px;background:#fffdf7}
+.ca-phone::before{content:"";position:absolute;top:12px;left:50%;width:76px;height:7px;margin-left:-38px;border-radius:4px;background:var(--ink)}
+.ca #call-start{background:#17803d;border-color:#17803d}.ca #call-end{background:var(--red);border-color:var(--red);color:#fff}
+#call-top{display:grid;gap:12px}
+#call-top:empty{display:none}
+.ca-who{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.ca-talk{display:grid;gap:12px;align-content:start;height:min(38vh,360px);overflow-y:auto;font-size:24px;line-height:1.45;overflow-wrap:anywhere}
+.ca-talk p{max-width:92%;padding:10px 16px;border-radius:12px;background:var(--mist);justify-self:start}
+.ca-talk .me{background:#fff;border:2px solid var(--ink);justify-self:end}
+.ca-talk small{display:block;font-size:15px;color:var(--dim)}
+.ca-talk .wait{color:var(--dim)}
+.ca-pick .wide{grid-column:1/-1}
+.ca-voice{display:grid;gap:12px}
+.ca-voice:empty{display:none}
+.ca-voice .now{padding:10px 16px;border-left:8px solid var(--line);font-weight:700}
+.ca-voice .ai{border-color:var(--truck);background:var(--mist)}
+.ca-voice .me{border-color:var(--ink);background:#fff;outline:2px solid var(--ink)}
+.ca-voice .guess{font-size:28px;line-height:1.35;overflow-wrap:anywhere}
+.ca-voice .talk{min-height:84px;font-size:28px}
+.ca-small{display:flex;flex-wrap:wrap;gap:8px}
+.ca-small button{font-size:17px;padding:0 16px}
+.ca button.sub[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ca-say{display:flex;gap:8px}
+.ca-say input{flex:1;width:0}
+.ca-say button{flex:none}
+.ca input,.ca select{min-height:56px;padding:0 14px;border:2px solid var(--ink);border-radius:6px;background:#fff;color:inherit;font:inherit}
+.ca-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.ca-pick label{display:grid;gap:4px}
+.ca-error{color:var(--red);font-size:16px}
+.ca-notice{font-weight:700}
+#call-hint{font-size:18px;word-break:keep-all}#call-hint:empty{display:none}#call-hint.warn{padding:10px 16px;border-left:8px solid var(--red);font-weight:700}
+.ca-paper{--cut:14px;padding:26px 26px 40px;background:#f5e8c8;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),96% 100%,92% calc(100% - var(--cut)),88% 100%,84% calc(100% - var(--cut)),80% 100%,76% calc(100% - var(--cut)),72% 100%,68% calc(100% - var(--cut)),64% 100%,60% calc(100% - var(--cut)),56% 100%,52% calc(100% - var(--cut)),48% 100%,44% calc(100% - var(--cut)),40% 100%,36% calc(100% - var(--cut)),32% 100%,28% calc(100% - var(--cut)),24% 100%,20% calc(100% - var(--cut)),16% 100%,12% calc(100% - var(--cut)),8% 100%,4% calc(100% - var(--cut)),0 calc(100% - var(--cut)))}
+.ca-paper h2{margin:0;font-size:34px;line-height:1.2}
+.ca-paper h3{margin:24px 0 4px;font-size:20px}
+.ca-paper ul{margin:0;padding-left:20px}
+.ca-state{color:var(--truck);font-weight:700}
+.ca-paper .empty{padding:24px 0}
+.ca-paper table{width:100%;margin-top:12px;border-collapse:collapse;font-size:24px;font-variant-numeric:tabular-nums}
+.ca-paper th{text-align:left;font-size:17px}
+.ca-paper td,.ca-paper th{padding:10px 4px;border-bottom:2px dashed #cdb583}
+.ca-paper :is(td,th):not(:first-child){text-align:right;white-space:nowrap}
+.ca-paper td small{display:block;font-size:14px;color:var(--dim)}
+.ca-paper tfoot :is(td,th){border:0;border-top:3px solid var(--ink);font-size:28px;font-weight:700}
+.ca-paper tfoot th{text-align:left!important}
+.ca-paper .fresh td{animation:fresh 2.5s}
+@keyframes fresh{from,40%{background:var(--yellow)}}
+@media(max-width:800px){.ca{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ca-phone{padding-inline:12px}.ca select{padding:0 4px;font-size:18px}}
+.ca-paper{word-break:keep-all}
+@media(prefers-reduced-motion:reduce){.truck{animation:none}.ca-paper .fresh td{animation:none;background:var(--yellow)}}
+/* 싣기 목록과 시험하기도 같은 색으로 */
+.wrap .sl{background:none}.wrap .sl td button,.mp .mp-route .go{background:none}@media(max-width:480px){.wrap .sl .sl-money button{background:none}}.wrap .sl .sl-icon{--g:#6f9a45}
+.wrap .te .run{--c:var(--truck)}.wrap .te .result{--c:var(--ink)}.wrap .te .truth{--c:#4c6b2c}.wrap .te .tk-chat p:not(.me),.wrap .te .tk-answer{background:var(--mist)}
+/* 마을 지도 */
+.mp{word-break:keep-all;line-height:1.5}
+.mp p,.mp h2,.mp h3,.mp ul{margin:0;padding:0}.mp ul{list-style:none}.mp .dim{font-size:15px;color:var(--dim)}
+.mp-top{display:flex;flex-wrap:wrap;gap:4px 44px;padding:14px 20px;border-radius:6px;background:var(--truck);color:#fff}.mp-top b{margin-left:4px;font-size:clamp(26px,3.4vw,38px);line-height:1.2;color:var(--yellow);font-variant-numeric:tabular-nums}
+.mp .mp-note{padding:10px 0 14px}
+.mp-body{display:grid;grid-template:"map views" auto "map side" 1fr/minmax(0,1.55fr) minmax(0,1fr);gap:0 32px;align-items:start}.mp-views{grid-area:views}.mp-area{grid-area:map}.mp-side{grid-area:side}
+.mp-map{display:block;width:100%;height:auto;background:#eee3c4;border-radius:6px;font-family:inherit}
+.mp-map path{fill:none;stroke-linecap:round;stroke-linejoin:round}.mp-map .water{fill:#93bdb8;stroke:none}.mp-map .small{stroke:#d8c99f;stroke-width:2}.mp-map .big{stroke:#fff;stroke-width:6}
+.mp-map .case{stroke:#fff;stroke-width:14}.mp-map .route{stroke:var(--red);stroke-width:9}.mp-map .arrow{stroke:#fff;stroke-width:2.5}
+.mp-map .lake{font-size:26px;fill:#1d5552;font-family:var(--wood)}
+.mp-map .stop{cursor:pointer;outline:none}.mp-map .lead{stroke:var(--ink);stroke-width:2}.mp-map rect{fill:#fff;stroke:var(--ink);stroke-width:2}
+.mp-map .on rect{fill:var(--ink)}.mp-map .on .name,.mp-map .on .sum,.mp-map .on .what{fill:#fff}.mp-map .stop:focus-visible rect{stroke:var(--truck);stroke-width:6}
+.mp-map text{fill:var(--ink)}.mp-map .name{font-size:38px;font-family:var(--wood)}.mp-map .sum{font-size:22px;text-anchor:end}.mp-map .what{font-size:21px}.mp-map .done:not(.on) text{fill:var(--dim)}
+.mp-map .pin{pointer-events:none}.mp-map .pin circle{fill:var(--red);stroke:#fff;stroke-width:4}.mp-map .pin.on circle{fill:var(--ink)}.mp-map .pin text{fill:#fff;font-size:20px;font-weight:700;text-anchor:middle}
+.mp-stop h2{font-size:38px;line-height:1.2}.mp-stop h3{margin:20px 0 4px;font-size:20px}.mp-stop .money{margin-top:10px}.mp-stop .money b{font-size:32px}
+.mp .goods{columns:2;column-gap:28px}.mp .goods li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);break-inside:avoid}.mp .goods b{white-space:nowrap}
+.mp .people li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.mp .people span{display:block;font-size:17px}.mp .people .won{white-space:nowrap}
+.mp .people label{display:flex;gap:8px;align-items:center;min-height:48px;cursor:pointer}.mp .people input{width:26px;height:26px;accent-color:var(--truck)}.mp .people .done>div,.mp .people .done .won{color:var(--dim);text-decoration:line-through}
+.mp button{min-height:52px;padding:0 14px;border:2px solid var(--truck);border-radius:6px;background:#fff;color:var(--truck);font:inherit;font-weight:700;cursor:pointer}
+.mp button:disabled{opacity:.3;cursor:default}
+.mp .main,.mp .mp-empty button,.mp button[aria-pressed=true]{background:var(--truck);color:#fff}
+.mp .main{width:100%;min-height:56px;margin-top:16px}
+.mp a.main{display:grid;place-items:center;margin:12px 0 4px;border-radius:6px;font-weight:700;text-decoration:none}
+.mp .jump{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.mp-map .touch{fill:transparent}.mp-map .where{font-size:46px;font-family:var(--wood);stroke:#fff;stroke-width:8;paint-order:stroke}.mp-map .where.left{text-anchor:end}
+.mp-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:20px}.mp .mp-views button{padding:0 4px}
+.mp ol{list-style:none;margin:0;padding:0}.mp-route li>div{display:grid;grid-template-columns:40px minmax(0,1fr) 52px 52px;gap:6px;align-items:center}
+.mp-route .no{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--red);color:#fff}
+.mp .mp-route .go{border:0;padding:6px 4px;color:var(--ink);text-align:left;font-weight:400}.mp-route .go b{display:block;font:400 28px/1.2 var(--wood)}.mp-route .go span{font-size:16px;color:var(--dim)}
+.mp .leg{margin-left:11px;padding:6px 0 6px 35px;background:linear-gradient(var(--yellow) 55%,#0000 0) 6px 3px/2px 11px repeat-y,linear-gradient(var(--tile),var(--tile)) 0 0/14px 100% no-repeat;font-size:16px;color:var(--dim)}
+.mp .mp-more{margin-top:16px}.mp-route .dim{margin-top:10px}
+.mp dl{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0 0 10px;font-size:20px}.mp dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.mp dl .sum{padding-top:8px;border-top:3px solid var(--ink);font-size:26px;font-weight:700}
+.mp .spare li{display:grid;grid-template-columns:minmax(0,1fr) 52px 64px 52px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.mp .spare span{display:block;font-size:15px;color:var(--dim)}.mp .spare .n{text-align:center;white-space:nowrap}
+.mp .mp-sales h3{margin:22px 0 2px;font-size:20px}
+.mp .add{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:14px 0}.mp select{flex:1;min-height:52px;min-width:160px;padding:0 12px;border:2px solid var(--ink);border-radius:6px;background:#fff;color:inherit;font:inherit}
+@media(max-width:900px){.mp-body{grid-template:"views" "map" "side"/minmax(0,1fr);gap:0}.mp-area{margin-bottom:16px}.mp-views{margin-bottom:14px!important}
+.mp:is([data-view=stop],[data-view=sales]) .mp-area{display:none}.mp .jump button{padding:0 2px;font-size:17px;white-space:nowrap}}
+@media(max-width:600px){.mp-top{gap:2px 20px;padding:10px 14px}.mp-top b{font-size:23px}.mp .mp-note{padding:8px 0;font-size:15px}
+.mp-map .pin text{font-size:36px}.mp .goods{columns:1;font-size:21px}
+.mp .people li{gap:4px 10px;padding:8px 0}.mp .people span{font-size:17px;line-height:1.35}.mp .people .won{font-size:19px}
+.mp .people label{gap:6px;padding:0 10px 0 8px;font-size:17px;border:2px solid var(--truck);border-radius:6px;color:var(--truck);font-weight:700}}
+.mp em{display:inline-block;white-space:nowrap;margin-left:8px;padding:0 8px;border-radius:4px;background:var(--truck);color:#fff;font-size:14px;font-style:normal}
+.mp .mp-empty{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-bottom:14px;padding:12px 16px;background:var(--mist)}
+.mp .mp-empty button{padding:0 20px}
+footer{margin-top:32px;padding-block:16px;border-top:1px solid var(--line);color:var(--dim);font-size:15px}
+footer p{margin:0}
+</style>
+</head>
+<body>
+<div class="notice"><div class="wrap"><span>모의 통화: 실제로는 전화로 연결됩니다</span><span id="share" role="status"></span></div></div>
+<p id="share-new" role="status" hidden></p>
+<header>
+  <div class="top">
+<svg class="scene" viewBox="0 0 1440 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c07f"/><stop offset=".62" stop-color="#fdebc8"/></linearGradient><linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9d2c4"/><stop offset="1" stop-color="#4a8583"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H1440V240H0z"/><circle cx="1010" cy="82" r="30" fill="#e0663a"/>
+<path fill="#c3b79c" d="M0 260V122C80 114 94 84 134 84S201 118 268 120C351 112 365 70 407 70S477 117 546 117C638 116 653 92 699 92S775 119 851 119C948 114 964 84 1013 84S1094 118 1175 122C1253 110 1266 62 1305 62S1370 116 1435 124C1519 115 1533 87 1575 87S1644 118 1714 126V260Z"/><g><path fill="#8d9c89" d="M586 134C622 122 630 66 654 56C674 52 684 88 692 104C698 82 706 42 724 40C744 44 750 104 786 134Z"/><path fill="#788a7b" d="M654 56C674 52 684 88 692 104C692 118 690 126 688 134H668C672 104 668 76 654 56ZM724 40C744 44 750 104 786 134H742C744 100 740 66 724 40Z"/></g><path fill="#91a694" d="M0 260V128C56 122 66 100 94 100S141 125 187 124C233 121 241 91 264 91S302 124 340 128C388 120 396 90 420 90S460 124 500 129C547 122 554 96 578 96S617 125 656 127C714 121 724 95 753 95S802 125 851 131C903 124 912 107 938 107S982 126 1025 123C1097 122 1109 99 1145 99S1205 125 1265 129C1321 121 1331 93 1359 93S1406 124 1453 131V260Z"/>
+<path fill="url(#lake)" d="M0 124H1440V240H0z"/><path d="M60 138h210M330 150h120M800 136h260M1120 148h230M880 158h90M160 164h140M1240 170h120" stroke="#fff4dc" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+<path fill="#ecd29a" d="M598 162Q640 144 692 146Q748 150 770 163Q738 180 686 180Q634 180 598 166Q580 170 560 184Q540 184 534 176Q548 166 552 162Q544 156 538 146Q550 142 566 146Q582 158 598 162Z"/>
+<path fill="#5b7d3c" d="M604 160Q644 146 692 148Q742 152 760 162Q732 174 686 174Q638 174 602 163Q580 166 560 178Q548 178 544 174Q556 166 558 161Q550 154 547 149Q556 146 566 150Q584 160 604 160Z"/><g fill="#7d9c4c"><circle cx="628" cy="150" r="11"/><circle cx="645" cy="145" r="14"/><circle cx="664" cy="141" r="15"/><circle cx="684" cy="140" r="16"/><circle cx="705" cy="142" r="14"/><circle cx="723" cy="147" r="12"/><circle cx="738" cy="152" r="9"/><circle cx="566" cy="150" r="9"/><circle cx="556" cy="146" r="8"/></g>
+<path fill="#56703a" d="M0 196Q160 172 330 186T640 200T1000 196T1440 182V240H0z"/>
+<g><path d="M398 162H484V206H398z" fill="#fdf3dc"/><path d="M394 204h94v4h-94z" fill="#a79b8c"/><path d="M407 176h18v28h-18zM457 176h18v28h-18zM432 176h18v28h-18z" fill="#fff" stroke="#7c3420" stroke-width="3"/><path d="M413 178v26M419 178v26M463 178v26M469 178v26M407 185h18M407 194h18M457 185h18M457 194h18M441 176v28" stroke="#7c3420" stroke-width="1.5"/><path d="M398 162v44M484 162v44M396 168h90" stroke="#7c3420" stroke-width="4"/>
+<path d="M374 160Q398 158 410 134H472Q484 158 508 160L504 168Q441 160 378 168Z" fill="#3b3431"/><path d="M416 137L398 162M426 137L415 161M436 137L433 160M446 137L449 160M456 137L467 161M466 137L484 162" stroke="#77695f" stroke-width="2.5"/><path d="M402 131Q441 140 480 131" stroke="#241d1a" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+<g stroke="#40352e" stroke-width="5" fill="none"><path d="M330 206V114M315 122h30M319 131h22"/><path d="M560 206V114M545 122h30M549 131h22"/><path d="M1090 206V114M1075 122h30M1079 131h22"/><path d="M1380 206V114M1365 122h30M1369 131h22"/></g>
+<path d="M-20 112Q160 142 319 124Q440 146 549 124Q820 158 1079 124Q1240 148 1369 124Q1420 134 1460 124M478 150Q520 144 549 133" stroke="#40352e" stroke-width="2" fill="none"/>
+<path fill="#3b3431" d="M0 204H1440V240H0z"/><path d="M0 204H1440" stroke="#d9ccb4" stroke-width="3"/><path d="M0 230H1440" stroke="#f4b93a" stroke-width="4" stroke-dasharray="44 30"/>
+<g class="truck"><g transform="translate(800 118)">
+<ellipse cx="104" cy="103" rx="118" ry="6" fill="#1a1412" opacity=".45"/>
+<path d="M14 66V12M126 66V12" stroke="#e8eef0" stroke-width="4"/>
+<g><path d="M22 66V44h30v22z" fill="#e8b23a"/><path d="M22 51h30M22 58h30" stroke="#b9831d" stroke-width="2"/><circle cx="30" cy="42" r="8" fill="#8cc152"/><circle cx="43" cy="41" r="9" fill="#a5d36a"/>
+<path d="M57 66V48h28v18z" fill="#b5341f"/><path d="M57 54h28M57 60h28" stroke="#7d2010" stroke-width="2"/><path d="M62 48l-4-22M67 48l-1-25M72 48l3-24M77 48l7-20" stroke="#3f8f3a" stroke-width="4" stroke-linecap="round"/><path d="M63 48l-1-7M67 48v-8M72 48l1-8M77 48l2-7" stroke="#fff" stroke-width="4"/>
+<path d="M90 66V46h30v20z" fill="#f4f0e4"/><path d="M90 56h30" stroke="#cfc6ae" stroke-width="2"/><path d="M94 46a4 5 0 018 0M102 46a4 5 0 018 0M110 46a4 5 0 018 0" fill="#d99a62"/></g>
+<path d="M4 14L14-6H126L136 14Z" fill="#fff"/><path d="M4 14L14-6H31L25 14ZM47 14L48-6H65L69 14ZM91 14L82-6H99L113 14ZM136 14L126-6H116L125 14Z" fill="#b5341f"/>
+<path d="M4 14h132v3a11 7 0 01-22 0a11 7 0 01-22 0a11 7 0 01-22 0a11 7 0 01-22 0a11 7 0 01-22 0a11 7 0 01-22 0z" fill="#962814"/>
+<path d="M6 62H138V88H6Z" fill="#2d5b94"/><path d="M6 80H138V88H6Z" fill="#1f4470"/><path d="M6 62h132v4H6z" fill="#7d9fc6"/>
+<text x="72" y="82" text-anchor="middle" font-size="19" fill="#fff">미리장</text>
+<path d="M142 88V34Q142 26 150 26H178Q185 26 188 33L198 58Q202 61 202 67V88Z" fill="#2d5b94"/><path d="M142 78H202V88H142Z" fill="#1f4470"/><path d="M142 34Q142 26 150 26H178Q185 26 188 33H142Z" fill="#7d9fc6"/>
+<path d="M150 38H164V57H150ZM169 38H183L191 57H169Z" fill="#d8f0f2"/><path d="M176 38H183L191 57H184Z" fill="#fff"/><path d="M196 66h6v8h-6z" fill="#ffe58a"/><path d="M160 26v-6M160 20l14-6v12z" fill="#e8eef0" stroke="#e8eef0" stroke-width="3"/>
+<g fill="#241d1a"><circle cx="38" cy="90" r="14"/><circle cx="172" cy="90" r="14"/></g><g fill="#d9ccb4"><circle cx="38" cy="90" r="6"/><circle cx="172" cy="90" r="6"/></g>
+</g></g></svg>
+  <div class="wrap"><h1>AI 미리장</h1></div></div>
+  <div class="road"><div class="wrap">
+  <div class="tabs" role="tablist" aria-label="화면 고르기">
+    <button role="tab" id="tab-map" aria-controls="panel-map" aria-selected="true">마을 지도</button>
+    <button role="tab" id="tab-list" aria-controls="panel-list" aria-selected="false">싣기 목록</button>
+  </div><p>장터가 오기 전날, 먼저 전화드립니다</p>
+  <button id="tab-call" class="try" aria-controls="panel-call" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 2.5 10 7.2 7.9 9.6c1.2 2.7 3.6 5.100 6.500 6.500l2.400-2.100 4.700 3.400-1.500 3.700c-.3.6-.9.9-1.500.8C10.400 20.700 3.300 13.600 2.100 5.500c-.1-.6.2-1.200.8-1.500z"/></svg>어르신 전화<span> 체험</span></button></div></div>
+</header>
+<main class="wrap">
+  <div role="tabpanel" id="panel-map" aria-labelledby="tab-map">
+    <section id="map" class="mp"></section>
+  </div>
+  <div role="region" id="panel-call" aria-labelledby="tab-call" hidden>
+    <p class="as-elder">실제로는 <b>어르신 전화기</b>로 걸려 가는 통화입니다. 어르신이 되어 말씀해 보세요. 주문을 확정하면 기사님 화면에 나타납니다.</p>
+    <section id="call"><p class="empty">모의 통화를 만드는 중입니다.</p></section>
+  </div>
+  <div role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden>
+    <section id="list"><p class="empty">싣기 목록을 만드는 중입니다.</p></section>
+    <section id="test"></section>
+  </div>
+</main>
+<footer class="wrap" id="sources"></footer>
+
+<script src="claude.js"></script>
+<script src="data.js"></script>
+<script src="list.js"></script>
+<script src="map-data.js"></script>
+<script src="map.js"></script>
+<script src="share.js"></script>
+<script src="call.js"></script>
+<script src="ring.js"></script>
+
+<script>
+{
+  const names = ["map", "list", "call"], scene = document.querySelector(".scene");
+  const show = name => names.forEach(n => {
+    document.getElementById("tab-" + n).setAttribute(n === "call" ? "aria-pressed" : "aria-selected", n === name);
+    document.getElementById("panel-" + n).hidden = n !== name;
+  });
+  names.forEach(n => document.getElementById("tab-" + n).addEventListener("click", () => {
+    show(n);
+    const top = document.querySelector(".notice").offsetHeight + scene.getBoundingClientRect().height; // 내려간 채로 탭을 바꾸면 새 화면의 처음부터 보입니다
+    if (scrollY > top) scrollTo(0, top);
+  }));
+  document.getElementById("sources").replaceChildren(...[...SOURCES, "제목 글씨: 전주완판본체, 전주시 (공공누리 제4유형)"].map(t =>
+    Object.assign(document.createElement("p"), { textContent: t })));
+}
+</script>
+</body>
+</html>
