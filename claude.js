@@ -24,10 +24,20 @@
     async json(prompt, { signal } = {}) {
       const { known, checking } = settle(prompt);
       if (known) return known;
-      const r = await fetch((await where).ask, { method: "POST", headers: { "Content-Type": "text/plain" }, body: prompt, signal })
-        .catch(e => { throw signal?.aborted ? e : { code: "offline", message: "AI와 연결이 끊겼습니다." }; });
-      const a = await r.json().catch(() => ({ error: { code: "offline", message: "AI와 연결이 끊겼습니다." } }));
-      if (a?.error) throw a.error;
+      const { ask } = await where, late = new AbortController(), off = { code: "offline", message: "AI와 연결이 끊겼습니다." };
+      const stop = () => late.abort();
+      signal?.addEventListener("abort", stop, { once: true });
+      const once = async () => {
+        const r = await fetch(ask, { method: "POST", headers: { "Content-Type": "text/plain" }, body: prompt, signal: late.signal });
+        const a = await r.json();
+        if (a?.error) throw a.error;
+        return a;
+      };
+      // 무료 AI는 가끔 답이 아주 늦습니다. 5초 안에 답이 없으면 한 번 더 묻고 먼저 온 답을 씁니다.
+      let timer, first = once();
+      const again = new Promise((ok, no) => { timer = setTimeout(() => once().then(ok, no), 5000); first.catch(no); });
+      const a = await Promise.any([first, again]).catch(e => { throw signal?.aborted ? signal.reason : e.errors?.find(x => x?.code && typeof x.code === "string") ?? off; });
+      clearTimeout(timer); signal?.removeEventListener("abort", stop); stop();
       if (checking && (a.next === "confirm" || a.changes?.length)) a.next = "read_back";
       return a;
     },
