@@ -9,6 +9,12 @@
   const YES = /^(?:응|엉|잉|이잉|네|예|그려|그려요|그래|그래요|그라제|그러제|그렇지|그럼|맞아|맞어|맞네|맞소|맞지|맞아요|맞어요|맞네요|맞습니다|좋아|좋아요|좋소|그렇게|그대로|이대로|해|해요|해줘|해줘요|해주쇼|해주소|해주세요|갖다줘|갖다주쇼|갖다주소|갖다주세요)+$/;
   const END = /^(?:응|잉|네|예|아니|아니요|아녀|인자|이제|더|다|그거면|그것만|그만|필요한거|필요한건|거|건|없어|없어요|없네|없소|없당게|없습니다|됐어|됐어요|됐네|됐소|되었어|끝|끝이여|돼)+$/;
   const ALL = /^(?:그래서|그럼|그러면|합쳐서|합해서|다해서|모두|전부|총|다|합계가?|돈이|값이)*얼마(?:라고|라고요|여|요|야|예요|에요|이여|당가|나|지|죠|인가|인가요|인디|랬지|나돼|나돼요|나된가)?$/; // 합계를 물으실 때. "사과 얼마여"는 AI가 답합니다.
+  // 전라도 낱말표. call.js의 지침은 그대로 두고, 웹에서만 품목표 뒤에 붙여 보냅니다.
+  const WORDS = `[전라도 낱말 참고] 뜻을 알아듣는 데만 써. 되묻는 규칙은 그대로 지켜.
+무시=무, 배차=배추, 물외=오이, 마눌=마늘, 시금추=시금치, 콩너물=콩나물, 하지감자=감자, 달갈·겨란=달걀, 멜치=멸치, 꼬칫가루=고춧가루, 꼬추장=고추장, 참지름=참기름, 괴기=고기, 한나=하나
+짐=먹는 김일 수 있으니 김인지 되물어. 지름=식용유인지 참기름인지 되물어. 솔=부추(품목표에 없는 물건). 달고 구워 먹는 감자=고구마인지 되물어.
+음성을 글로 바꾸다 "무시"가 "무엇이", "멋이", "옷이"로 적힐 때가 있어. 물건 이름 없이 "무엇이 두 개"처럼 들리면 무를 말씀하시는지 되물어.
+`;
   function settle(prompt) {
     const line = name => prompt.match(new RegExp(`^\\[${name}\\] (.*)$`, "gm"))?.at(-1).split("] ")[1].trim();
     const checking = line("현재 상태") === "확인하는 중", order = line("현재 주문");
@@ -31,7 +37,7 @@
       const stop = () => late.abort();
       signal?.addEventListener("abort", stop, { once: true });
       const once = async () => {
-        const r = await fetch(ask, { method: "POST", headers: { "Content-Type": "text/plain" }, body: prompt, signal: late.signal });
+        const r = await fetch(ask, { method: "POST", headers: { "Content-Type": "text/plain" }, body: prompt.replace("\n[현재 상태]", () => `\n${WORDS}\n[현재 상태]`), signal: late.signal });
         const a = await r.json();
         if (a?.error) throw a.error;
         return a;
