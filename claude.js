@@ -8,21 +8,24 @@
   // 확정은 AI에게 맡기지 않습니다. 분명한 대답은 여기서 정하고, 분명하지 않으면 확정하지 않고 다시 읽어 드립니다.
   const YES = /^(?:응|엉|잉|이잉|네|예|그려|그려요|그래|그래요|그라제|그러제|그렇지|그럼|맞아|맞어|맞네|맞소|맞지|맞아요|맞어요|맞네요|맞습니다|좋아|좋아요|좋소|그렇게|그대로|이대로|해|해요|해줘|해줘요|해주쇼|해주소|해주세요|갖다줘|갖다주쇼|갖다주소|갖다주세요)+$/;
   const END = /^(?:응|잉|네|예|아니|아니요|아녀|인자|이제|더|다|그거면|그것만|그만|필요한거|필요한건|거|건|없어|없어요|없네|없소|없당게|없습니다|됐어|됐어요|됐네|됐소|되었어|끝|끝이여|돼)+$/;
+  const ALL = /^(?:그래서|그럼|그러면|합쳐서|합해서|다해서|모두|전부|총|다|합계가?|돈이|값이)*얼마(?:라고|라고요|여|요|야|예요|에요|이여|당가|나|지|죠|인가|인가요|인디|랬지|나돼|나돼요|나된가)?$/; // 합계를 물으실 때. "사과 얼마여"는 AI가 답합니다.
   function settle(prompt) {
     const line = name => prompt.match(new RegExp(`^\\[${name}\\] (.*)$`, "gm"))?.at(-1).split("] ")[1].trim();
     const checking = line("현재 상태") === "확인하는 중", order = line("현재 주문");
     let word = "";
     try { word = (JSON.parse(prompt.trimEnd().split("\n").at(-1))["어르신"] ?? "").replace(/[\s.,!?~…]/g, ""); } catch { /* 어르신 말이 아님 */ }
     const quick = (say, next) => ({ say, changes: [], missing: [], unclear: [], next });
-    if (checking && YES.test(word)) return { known: quick("네, 주문 잘 받았어요.", "confirm"), checking };
-    if (checking && word.includes("얼마") && word.length <= 8) return { known: quick("다시 읽어 드릴게요.", "read_back"), checking };
+    // 바로 앞에서 주문을 읽어 드렸을 때의 "응"만 확정입니다. 값을 알려 드린 뒤의 "응"은 다시 읽어 드립니다.
+    const said = prompt.trimEnd().split("\n").filter(l => l.startsWith('{"상담원"')).at(-1) ?? "", heard = /합쳐서 .*맞으세요\?|주문이 맞으세요\?|주문 없이 마칠까요\?/.test(said);
+    if (checking && heard && YES.test(word)) return { known: quick("네, 주문 잘 받았어요.", "confirm"), checking };
+    if (checking && ALL.test(word)) return { known: quick("다시 읽어 드릴게요.", "read_back"), checking };
     if (!checking && order && order !== "없음" && /없|됐|되었|끝|그만/.test(word) && END.test(word)) return { known: quick("주문 읽어 드릴게요.", "read_back"), checking };
-    return { known: null, checking };
+    return { known: null, checking, price: checking && word.includes("얼마") };
   }
 
   const sample = {
     async json(prompt, { signal } = {}) {
-      const { known, checking } = settle(prompt);
+      const { known, checking, price } = settle(prompt);
       if (known) return known;
       const { ask } = await where, late = new AbortController(), off = { code: "offline", message: "AI와 연결이 끊겼습니다." };
       const stop = () => late.abort();
@@ -39,6 +42,7 @@
       const a = await Promise.any([first, again]).catch(e => { throw signal?.aborted ? signal.reason : e.errors?.find(x => x?.code && typeof x.code === "string") ?? off; });
       clearTimeout(timer); signal?.removeEventListener("abort", stop); stop();
       if (checking && (a.next === "confirm" || a.changes?.length)) a.next = "read_back";
+      if (price && !a.changes?.length && !a.missing?.length) a.next = "ask"; // 앱이 주문을 다시 읽느라 값을 빠뜨리지 않게
       return a;
     },
   };
